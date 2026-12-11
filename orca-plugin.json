@@ -1,0 +1,137 @@
+{
+  "manifestVersion": 2,
+  "id": "agy-usage-monitor",
+  "publisher": "520kurumi",
+  "name": "AGY 用量统计",
+  "description": "直接以只读方式扫描 Orca 独立隔离槽位（agy-sessions）、默认 Antigravity CLI 与 Antigravity 桌面端的本地 SQLite 会话数据库，实时统计请求明细、模型分布、输入输出 Token、缓存命中率、估算费用、首字耗时、总耗时与输出速度，并在状态栏实时展示。",
+  "version": "1.0.2",
+  "license": "MIT",
+  "repository": "https://github.com/520Kurumi/orca-agy-usage-monitor",
+  "author": {
+    "name": "520Kurumi",
+    "url": "https://github.com/520Kurumi"
+  },
+  "engines": {
+    "orca": ">=1.4.290"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "runtime/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "monitor",
+        "title": "AGY 统计",
+        "icon": "bar-chart-3",
+        "entry": "runtime/panel.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open-monitor",
+        "title": "打开 AGY 用量统计",
+        "when": "workspace"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "agy-usage",
+        "icon": "bar-chart-3",
+        "text": "AGY",
+        "tooltip": "AGY 用量统计（点击打开面板）",
+        "command": "open-monitor"
+      }
+    ],
+    "settings": [
+      {
+        "key": "statusInterval",
+        "type": "integer",
+        "title": "状态栏刷新间隔",
+        "description": "后台定时扫描本地 Antigravity 会话并更新状态栏的周期。",
+        "default": 10,
+        "enum": [
+          5,
+          10,
+          20,
+          30
+        ],
+        "enumLabels": [
+          "5 秒",
+          "10 秒",
+          "20 秒",
+          "30 秒"
+        ]
+      },
+      {
+        "key": "statusShowSpeed",
+        "type": "boolean",
+        "title": "状态栏显示输出速度",
+        "default": true
+      },
+      {
+        "key": "statusShowLatency",
+        "type": "boolean",
+        "title": "状态栏显示首字与总耗时",
+        "default": true
+      },
+      {
+        "key": "statusShowCacheHit",
+        "type": "boolean",
+        "title": "状态栏显示缓存命中率",
+        "default": true
+      },
+      {
+        "key": "statusShowCost",
+        "type": "boolean",
+        "title": "状态栏显示今日估算费用",
+        "default": false
+      },
+      {
+        "key": "scanOrcaSessions",
+        "type": "boolean",
+        "title": "扫描 Orca 隔离槽位目录（agy-sessions）",
+        "description": "自动扫描 macOS、Windows 与 Linux 下 Orca 分配的 agy-sessions/<哈希>/conversations/*.db 会话数据库。",
+        "default": true
+      },
+      {
+        "key": "scanDefaultCli",
+        "type": "boolean",
+        "title": "扫描默认 Antigravity CLI 目录（~/.gemini/antigravity-cli）",
+        "default": true
+      },
+      {
+        "key": "scanDesktopApp",
+        "type": "boolean",
+        "title": "扫描 Antigravity 桌面端目录（~/.gemini/antigravity）",
+        "default": true
+      },
+      {
+        "key": "extraScanDirs",
+        "type": "string",
+        "title": "额外扫描目录",
+        "multiline": true,
+        "default": "",
+        "placeholder": "/自定义路径/agy-sessions\nC:\\Users\\Administrator\\AppData\\Roaming\\orca\\agy-sessions",
+        "description": "可选：补充扫描其他 Antigravity 数据目录或 agy-sessions 目录（每行填写一个路径）。"
+      },
+      {
+        "key": "customPricing",
+        "type": "string",
+        "title": "自定义模型单价（JSON，美元 / 百万 Token）",
+        "multiline": true,
+        "default": "{}",
+        "placeholder": "{\"gemini-4-neon\": {\"input\": 1.25, \"output\": 10.0, \"cacheRead\": 0.3125, \"cacheWrite\": 1.5625}}",
+        "description": "可选：填写 JSON 映射以覆盖指定模型的本地估算单价（单位：美元 / 1M Token）。"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ]
+}
