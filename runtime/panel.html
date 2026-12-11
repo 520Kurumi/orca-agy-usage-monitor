@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AGY 统计</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    body#agy-panel {
+      --text: var(--orca-foreground, #e8eaed);
+      --muted: var(--orca-muted-foreground, #9aa0a6);
+      --surface: color-mix(in srgb, var(--orca-muted, #1e1f22) 98%, var(--text));
+      --field: color-mix(in srgb, var(--surface) 95%, var(--text));
+      --popover: color-mix(in srgb, var(--surface) 91%, var(--text));
+      --hover: color-mix(in srgb, var(--surface) 85%, var(--text));
+      --border: var(--orca-border, rgba(255, 255, 255, 0.12));
+      --input: var(--orca-input, rgba(255, 255, 255, 0.2));
+      --ring: var(--orca-ring, #6ea8fe);
+      --accent: var(--chart-1, #60a5fa);
+      --green: color-mix(in srgb, #22c55e 72%, var(--text));
+      --amber: color-mix(in srgb, #f59e0b 75%, var(--text));
+      --red: color-mix(in srgb, #ef4444 74%, var(--text));
+      --purple: color-mix(in srgb, #a78bfa 78%, var(--text));
+      --teal: color-mix(in srgb, #2dd4bf 75%, var(--text));
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      flex: none;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      margin-right: auto;
+      min-width: 0;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      flex: none;
+    }
+    .slot-badge {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--field);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 1px 7px;
+      white-space: nowrap;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .seg {
+      display: inline-flex;
+      gap: 2px;
+      padding: 2px;
+      background: var(--field);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .seg button {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .seg button:hover {
+      color: var(--text);
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--hover);
+      color: var(--text);
+      font-weight: 500;
+    }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--field);
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .icon-btn:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
+    .icon-btn svg {
+      width: 13px;
+      height: 13px;
+      flex: none;
+    }
+    .icon-btn.spinning svg {
+      animation: agy-spin 0.8s linear infinite;
+    }
+    @keyframes agy-spin { to { transform: rotate(360deg); } }
+    .sync-time {
+      font-size: 10.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      margin-left: 2px;
+    }
+
+    /* Main scroll container */
+    #main-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 10px 12px 16px;
+      scrollbar-width: thin;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Error / info banner */
+    .banner {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      background: color-mix(in srgb, var(--red) 12%, var(--field));
+      border: 1px solid color-mix(in srgb, var(--red) 35%, var(--border));
+      color: var(--text);
+    }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: none;
+    }
+    .filter-select, .filter-input {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--input);
+      background: var(--field);
+      color: var(--text);
+      font-size: 11.5px;
+    }
+    .filter-select {
+      max-width: 190px;
+    }
+    .filter-input {
+      flex: 1 1 140px;
+      min-width: 120px;
+    }
+
+    /* KPI cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      flex: none;
+    }
+    .kpi-card {
+      padding: 9px 10px;
+      border-radius: 7px;
+      background: var(--field);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 650;
+      line-height: 1.35;
+      margin: 2px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-value.tokens { color: var(--accent); }
+    .kpi-value.cost { color: var(--green); }
+    .kpi-value.cache { color: var(--teal); }
+    .kpi-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub .err { color: var(--red); }
+
+    /* Chart & model breakdown */
+    .card {
+      background: var(--field);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      flex: none;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .card-title small {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 10.5px;
+    }
+    #chart-plot svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    #chart-plot text {
+      font: 10px system-ui, sans-serif;
+      fill: var(--muted);
+    }
+    #chart-plot line.grid-line {
+      stroke: var(--border);
+      stroke-dasharray: 2 3;
+    }
+    .model-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .model-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text);
+      max-width: 100%;
+    }
+    .model-chip:hover {
+      background: var(--hover);
+    }
+    .model-chip .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      flex: none;
+    }
+    .model-chip .chip-meta {
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+
+    /* Full 13-column Table (matching Image #1) */
+    .ledger-card {
+      background: var(--field);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      display: flex;
+      flex-direction: column;
+      flex: none;
+    }
+    .ledger-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .table-scroll {
+      overflow-x: auto;
+      overflow-y: visible;
+      width: 100%;
+      scrollbar-width: thin;
+    }
+    table.agy-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    table.agy-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--popover);
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 11px;
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    table.agy-table thead th[draggable="true"] {
+      cursor: grab;
+    }
+    table.agy-table thead th[draggable="true"]:hover {
+      color: var(--text);
+      background: var(--hover);
+    }
+    table.agy-table thead th.dragging {
+      opacity: 0.45;
+    }
+    table.agy-table thead th.drop-before {
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+    table.agy-table thead th.drop-after {
+      box-shadow: inset -2px 0 0 var(--accent);
+    }
+    table.agy-table thead th.num,
+    table.agy-table tbody td.num {
+      text-align: right;
+    }
+    table.agy-table tbody tr.data-row {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    table.agy-table tbody tr.data-row:hover {
+      background: color-mix(in srgb, var(--text) 5%, transparent);
+    }
+    table.agy-table tbody tr.data-row.expanded {
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+    }
+    table.agy-table tbody td {
+      padding: 6px 8px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    table.agy-table tbody tr.detail-row td {
+      padding: 8px 12px 10px;
+      background: color-mix(in srgb, var(--surface) 80%, var(--field));
+      border-bottom: 1px solid var(--border);
+      white-space: normal;
+    }
+    .mono {
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .sub-val {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.25;
+    }
+    .agent-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .agent-pill.orca {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      color: var(--accent);
+    }
+    .agent-pill.cli {
+      border-color: color-mix(in srgb, var(--purple) 40%, var(--border));
+      color: var(--purple);
+    }
+    .agent-pill.desktop {
+      border-color: color-mix(in srgb, var(--teal) 40%, var(--border));
+      color: var(--teal);
+    }
+    .slot-tag {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--muted);
+      margin-left: 3px;
+    }
+
+    /* Tones & status badges */
+    .tone-good { color: var(--green); }
+    .tone-warn { color: var(--amber); }
+    .tone-bad { color: var(--red); }
+    .tone-muted { color: var(--muted); }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: none;
+    }
+    .status-badge.succeeded { color: var(--green); }
+    .status-badge.failed { color: var(--red); }
+    .status-badge.canceled { color: var(--muted); }
+    .status-badge.active { color: var(--accent); }
+
+    /* Expanded detail grid */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 6px 14px;
+      font-size: 11px;
+    }
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .detail-item span {
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .detail-item strong {
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    .detail-error {
+      grid-column: 1 / -1;
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--red) 12%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border));
+      color: var(--red);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      overflow-wrap: anywhere;
+    }
+
+    /* Compact view (for narrow sidebar) */
+    .compact-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .compact-row {
+      border-bottom: 1px solid var(--border);
+    }
+    .compact-row:last-child {
+      border-bottom: 0;
+    }
+    .compact-row summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 7px 10px;
+      display: grid;
+      gap: 3px;
+    }
+    .compact-row summary::-webkit-details-marker { display: none; }
+    .compact-row summary:hover {
+      background: color-mix(in srgb, var(--text) 4%, transparent);
+    }
+    .compact-fields {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      min-width: 0;
+    }
+    .compact-lead {
+      font-weight: 600;
+      color: var(--text);
+      font-size: 11.5px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .compact-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .compact-field-k {
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .compact-detail {
+      padding: 6px 10px 10px;
+      background: color-mix(in srgb, var(--surface) 80%, var(--field));
+      border-top: 1px solid var(--border);
+    }
+
+    /* Column config dialog */
+    dialog#columns-dialog {
+      width: min(400px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      overflow: auto;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--input);
+      background: var(--popover);
+      color: var(--text);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    dialog#columns-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.35);
+    }
+    .col-dlg-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .col-dlg-hint {
+      margin: 0 0 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .col-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+    .col-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--field);
+      cursor: grab;
+      user-select: none;
+      transition: background-color 0.12s ease;
+    }
+    .col-item:hover {
+      background: var(--hover);
+    }
+    .col-item.dragging {
+      opacity: 0.4;
+    }
+    .col-item.drop-before {
+      box-shadow: 0 -2px 0 0 var(--accent);
+    }
+    .col-item.drop-after {
+      box-shadow: 0 2px 0 0 var(--accent);
+    }
+    .col-item.is-hidden {
+      opacity: 0.62;
+    }
+    .col-handle {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1;
+      letter-spacing: -1px;
+      cursor: grab;
+      flex: none;
+      padding: 0 2px;
+    }
+    .col-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .col-check input {
+      margin: 0;
+      flex: none;
+    }
+    .col-name {
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .col-desc {
+      font-size: 10.5px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .col-move-btns {
+      display: inline-flex;
+      gap: 2px;
+      flex: none;
+    }
+    .col-move-btn {
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1;
+    }
+    .col-move-btn:hover:not(:disabled) {
+      background: var(--hover);
+      color: var(--text);
+    }
+    .ledger-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Empty state */
+    .empty-box {
+      padding: 24px 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Settings Dialog */
+    dialog#settings-dialog {
+      width: min(440px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      overflow: auto;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--input);
+      background: var(--popover);
+      color: var(--text);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    dialog#settings-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.35);
+    }
+    .dlg-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .dlg-close {
+      font-size: 18px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .dlg-form {
+      display: grid;
+      gap: 10px;
+    }
+    .dlg-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .dlg-field {
+      display: grid;
+      gap: 4px;
+      font-size: 11.5px;
+    }
+    .dlg-field small {
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+    .dlg-field textarea, .dlg-field select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--input);
+      background: var(--field);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .dlg-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn-primary {
+      padding: 5px 12px;
+      border-radius: 5px;
+      background: var(--accent);
+      color: #0b1120;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    .btn-secondary {
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--input);
+      background: var(--field);
+      font-size: 11.5px;
+    }
+    .dlg-error {
+      color: var(--red);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body id="agy-panel">
+  <header class="topbar">
+    <div class="brand">
+      <span class="live-dot" id="live-dot"></span>
+      <span>AGY 用量统计</span>
+      <span class="slot-badge" id="slot-badge">扫描中…</span>
+    </div>
+    <div class="topbar-actions">
+      <div class="seg" id="view-toggle" role="group" aria-label="视图模式">
+        <button type="button" data-view="table" aria-pressed="true">明细表</button>
+        <button type="button" data-view="compact" aria-pressed="false">紧凑</button>
+      </div>
+      <button type="button" class="icon-btn" id="btn-export" title="导出 CSV">导出 CSV</button>
+      <button type="button" class="icon-btn" id="btn-settings" title="扫描目录与价格设置">设置</button>
+      <button type="button" class="icon-btn" id="btn-refresh" title="立即重新扫描 SQLite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 7v5h-5"></path>
+          <path d="M19.3 8a8 8 0 1 0 .1 8"></path>
+        </svg>
+        <span>刷新</span>
+      </button>
+      <span class="sync-time" id="sync-time"></span>
+    </div>
+  </header>
+
+  <main id="main-scroll">
+    <div id="error-banner" class="banner" hidden></div>
+
+    <section class="filter-bar" aria-label="筛选条件">
+      <div class="seg" id="period-toggle" role="group" aria-label="时间范围">
+        <button type="button" data-period="today" aria-pressed="true">今天</button>
+        <button type="button" data-period="7d" aria-pressed="false">7 日</button>
+        <button type="button" data-period="30d" aria-pressed="false">30 日</button>
+        <button type="button" data-period="all" aria-pressed="false">全部</button>
+      </div>
+      <select id="filter-source" class="filter-select" aria-label="来源筛选">
+        <option value="">全部来源</option>
+      </select>
+      <select id="filter-model" class="filter-select" aria-label="模型筛选">
+        <option value="">全部模型</option>
+      </select>
+      <select id="filter-status" class="filter-select" aria-label="状态筛选">
+        <option value="">全部状态</option>
+        <option value="succeeded">成功</option>
+        <option value="failed">失败</option>
+        <option value="canceled">已取消</option>
+        <option value="active">进行中</option>
+      </select>
+      <input id="filter-search" class="filter-input" type="search" placeholder="搜索模型 / 槽位 / 账号 / 错误…">
+    </section>
+
+    <section class="kpi-grid" aria-label="概览指标">
+      <div class="kpi-card">
+        <div class="kpi-label"><span>总 Token</span><span id="kpi-calls-pill">0 次</span></div>
+        <div class="kpi-value tokens" id="kpi-tokens">0</div>
+        <div class="kpi-sub" id="kpi-tokens-sub">输入 0 · 输出 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>缓存命中率</span><span id="kpi-cache-pill">-</span></div>
+        <div class="kpi-value cache" id="kpi-cache">-</div>
+        <div class="kpi-sub" id="kpi-cache-sub">缓存读 0 / 总输入 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>估算费用</span><span>美元</span></div>
+        <div class="kpi-value cost" id="kpi-cost">$0.00</div>
+        <div class="kpi-sub" id="kpi-cost-sub">0 成功 · 0 失败</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>平均速度</span><span id="kpi-timed-pill">0 次计时</span></div>
+        <div class="kpi-value" id="kpi-speed">-</div>
+        <div class="kpi-sub" id="kpi-latency-sub">均首字 - · 均耗时 -</div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="模型趋势">
+      <div class="card-header">
+        <div class="card-title">
+          <span>按模型趋势</span>
+          <small id="chart-subtitle">本地 SQLite 实时统计</small>
+        </div>
+        <div class="seg" id="metric-toggle" role="group" aria-label="图表指标">
+          <button type="button" data-metric="tokens" aria-pressed="true">Token</button>
+          <button type="button" data-metric="cost" aria-pressed="false">费用</button>
+          <button type="button" data-metric="calls" aria-pressed="false">请求</button>
+        </div>
+      </div>
+      <div id="chart-plot"></div>
+      <div class="model-chips" id="model-chips"></div>
+    </section>
+
+    <section class="ledger-card" aria-label="请求明细">
+      <div class="ledger-head">
+        <div class="card-title">
+          <span>请求明细</span>
+          <small id="ledger-count">0 条记录</small>
+        </div>
+        <div class="ledger-head-actions">
+          <small class="tone-muted" id="ledger-tip">点击行展开详情 · 可拖动表头排序</small>
+          <button type="button" class="icon-btn" id="btn-columns" title="自定义明细表与紧凑模式的列显示与顺序">列配置</button>
+        </div>
+      </div>
+      <div id="ledger-container"></div>
+    </section>
+  </main>
+
+  <dialog id="columns-dialog" aria-labelledby="col-dlg-title">
+    <div class="dlg-header">
+      <strong id="col-dlg-title">列显示与排序配置</strong>
+      <button type="button" class="dlg-close" id="col-dlg-close" aria-label="关闭">×</button>
+    </div>
+    <div class="col-dlg-bar">
+      <div class="seg" id="col-mode-toggle" role="group" aria-label="配置视图模式">
+        <button type="button" data-col-mode="table" aria-pressed="true">明细表列</button>
+        <button type="button" data-col-mode="compact" aria-pressed="false">紧凑模式列</button>
+      </div>
+      <small class="tone-muted" id="col-visible-count"></small>
+    </div>
+    <p class="col-dlg-hint">拖动左侧手柄（或点右侧 ↑/↓）调整显示位置，勾选控制显示或隐藏，修改立即生效并自动保存。</p>
+    <ul class="col-list" id="col-config-list"></ul>
+    <div class="dlg-actions" style="margin-top:12px">
+      <button type="button" class="btn-secondary" id="col-select-all">全部显示</button>
+      <button type="button" class="btn-secondary" id="col-reset">恢复默认</button>
+      <button type="button" class="btn-primary" id="col-dlg-done">完成</button>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="dlg-title">
+    <div class="dlg-header">
+      <strong id="dlg-title">AGY 扫描与价格设置</strong>
+      <button type="button" class="dlg-close" id="dlg-close" aria-label="关闭">×</button>
+    </div>
+    <form class="dlg-form" id="settings-form">
+      <label class="dlg-check"><input type="checkbox" id="set-scan-orca"> 扫描 Orca 隔离槽位目录 (<code>orca/agy-sessions/*</code>)</label>
+      <label class="dlg-check"><input type="checkbox" id="set-scan-cli"> 扫描默认 Antigravity CLI (<code>~/.gemini/antigravity-cli</code>)</label>
+      <label class="dlg-check"><input type="checkbox" id="set-scan-desktop"> 扫描 Antigravity 桌面端 (<code>~/.gemini/antigravity</code>)</label>
+      <label class="dlg-check"><input type="checkbox" id="set-status-cost"> 状态栏同时显示今日估算费用</label>
+
+      <label class="dlg-field">
+        <span>状态栏轮询间隔</span>
+        <select id="set-interval">
+          <option value="5">5 秒</option>
+          <option value="10">10 秒</option>
+          <option value="20">20 秒</option>
+          <option value="30">30 秒</option>
+        </select>
+      </label>
+
+      <label class="dlg-field">
+        <span>额外扫描目录（每行一个路径，可选）</span>
+        <textarea id="set-extra-dirs" rows="3" spellcheck="false" placeholder="例如：&#10;C:\Users\Administrator\AppData\Roaming\orca\agy-sessions&#10;/custom/path/to/agy-sessions"></textarea>
+        <small>支持填写 agy-sessions 根目录、单个槽位目录或 conversations 目录。</small>
+      </label>
+
+      <label class="dlg-field">
+        <span>自定义模型单价 JSON（美元 / 1M tokens，可选）</span>
+        <textarea id="set-pricing" rows="4" spellcheck="false" placeholder='{"gemini-4-neon": {"input": 1.25, "output": 10, "cacheRead": 0.3125}}'></textarea>
+        <small>留空或 {} 使用内置默认参考价；可覆盖任意实际模型 ID。</small>
+      </label>
+
+      <div id="dlg-error" class="dlg-error" hidden></div>
+      <div class="dlg-actions">
+        <button type="button" class="btn-secondary" id="dlg-cancel">取消</button>
+        <button type="submit" class="btn-primary" id="dlg-save">保存并重新扫描</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="panel.js"></script>
+</body>
+</html>
